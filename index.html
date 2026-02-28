@@ -1,0 +1,377 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>FLOW CHESS</title>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/chess.js/0.10.3/chess.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jquery/3.6.0/jquery.min.js"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        :root {
+            --board-light: #f0d9b5;
+            --board-dark: #b58863;
+        }
+
+        body {
+            background-color: #262421;
+            color: #bababa;
+            font-family: 'Segoe UI', system-ui, sans-serif;
+            overflow: hidden;
+        }
+
+        .chess-board {
+            display: grid;
+            grid-template-columns: repeat(8, 1fr);
+            width: 100%;
+            max-width: 550px;
+            aspect-ratio: 1;
+            border: 6px solid #3c3a38;
+            border-radius: 4px;
+            box-shadow: 0 15px 40px rgba(0,0,0,0.6);
+            user-select: none;
+        }
+
+        .square {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            position: relative;
+        }
+
+        .square.light { background-color: var(--board-light); }
+        .square.dark { background-color: var(--board-dark); }
+        
+        .square.last-move { background-color: rgba(245, 246, 130, 0.7) !important; }
+        .square.selected { background-color: rgba(186, 195, 74, 0.9) !important; }
+
+        .piece {
+            width: 100%;
+            height: 100%;
+            background-size: 85%;
+            background-repeat: no-repeat;
+            background-position: center;
+            z-index: 2;
+            cursor: grab;
+        }
+
+        .dot {
+            width: 25%;
+            height: 25%;
+            background: rgba(0,0,0,0.15);
+            border-radius: 50%;
+            position: absolute;
+            z-index: 3;
+        }
+
+        .coord {
+            position: absolute;
+            font-size: 10px;
+            font-weight: 700;
+            pointer-events: none;
+            opacity: 0.6;
+        }
+        .coord-rank { left: 2px; top: 1px; }
+        .coord-file { right: 2px; bottom: 1px; }
+
+        .square.light .coord { color: var(--board-dark); }
+        .square.dark .coord { color: var(--board-light); }
+
+        /* Imágenes de piezas */
+        .p-wP { background-image: url('https://upload.wikimedia.org/wikipedia/commons/4/45/Chess_plt45.svg'); }
+        .p-wR { background-image: url('https://upload.wikimedia.org/wikipedia/commons/7/72/Chess_rlt45.svg'); }
+        .p-wN { background-image: url('https://upload.wikimedia.org/wikipedia/commons/7/70/Chess_nlt45.svg'); }
+        .p-wB { background-image: url('https://upload.wikimedia.org/wikipedia/commons/b/b1/Chess_blt45.svg'); }
+        .p-wQ { background-image: url('https://upload.wikimedia.org/wikipedia/commons/1/15/Chess_qlt45.svg'); }
+        .p-wK { background-image: url('https://upload.wikimedia.org/wikipedia/commons/4/42/Chess_klt45.svg'); }
+        .p-bP { background-image: url('https://upload.wikimedia.org/wikipedia/commons/c/c7/Chess_pdt45.svg'); }
+        .p-bR { background-image: url('https://upload.wikimedia.org/wikipedia/commons/f/ff/Chess_rdt45.svg'); }
+        .p-bN { background-image: url('https://upload.wikimedia.org/wikipedia/commons/e/ef/Chess_ndt45.svg'); }
+        .p-bB { background-image: url('https://upload.wikimedia.org/wikipedia/commons/9/98/Chess_bdt45.svg'); }
+        .p-bQ { background-image: url('https://upload.wikimedia.org/wikipedia/commons/4/47/Chess_qdt45.svg'); }
+        .p-bK { background-image: url('https://upload.wikimedia.org/wikipedia/commons/f/f0/Chess_kdt45.svg'); }
+
+        .bot-card {
+            background: #2d2a26;
+            border: 1px solid #3c3a38;
+            transition: all 0.2s;
+        }
+        .bot-card:hover {
+            border-color: #779556;
+            transform: translateY(-4px);
+            background: #36332f;
+        }
+
+        ::-webkit-scrollbar { width: 6px; }
+        ::-webkit-scrollbar-thumb { background: #3c3a38; border-radius: 10px; }
+    </style>
+</head>
+<body class="flex items-center justify-center min-h-screen">
+
+    <!-- Selección de Bots -->
+    <div id="selection-screen" class="fixed inset-0 z-[100] bg-[#262421] flex flex-col items-center justify-center p-6">
+        <h1 class="text-6xl font-black text-white mb-12 tracking-tighter">FLOW <span class="text-[#779556]">CHESS</span></h1>
+        
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 w-full max-w-5xl">
+            <div class="bot-card p-6 rounded-xl cursor-pointer text-center" onclick="initGame(0)">
+                <div class="text-5xl mb-4">👶</div>
+                <h3 class="text-xl font-bold text-white">Novato</h3>
+                <p class="text-green-600 font-mono text-sm mb-4">IQ 200</p>
+                <button class="w-full py-2 rounded-lg bg-[#3c3a38] text-white font-bold">JUGAR</button>
+            </div>
+            <div class="bot-card p-6 rounded-xl cursor-pointer text-center" onclick="initGame(1)">
+                <div class="text-5xl mb-4">👨‍🎓</div>
+                <h3 class="text-xl font-bold text-white">Aprendiz</h3>
+                <p class="text-blue-500 font-mono text-sm mb-4">IQ 600</p>
+                <button class="w-full py-2 rounded-lg bg-[#3c3a38] text-white font-bold">JUGAR</button>
+            </div>
+            <div class="bot-card p-6 rounded-xl cursor-pointer text-center" onclick="initGame(2)">
+                <div class="text-5xl mb-4">👴</div>
+                <h3 class="text-xl font-bold text-white">Veterano</h3>
+                <p class="text-red-500 font-mono text-sm mb-4">IQ 1000</p>
+                <button class="w-full py-2 rounded-lg bg-[#3c3a38] text-white font-bold">JUGAR</button>
+            </div>
+            <div class="bot-card p-6 rounded-xl cursor-pointer text-center border-yellow-600/40 bg-[#2d2a26]" onclick="initGame(3)">
+                <div class="text-5xl mb-4">👑</div>
+                <h3 class="text-xl font-bold text-yellow-500">Lorena</h3>
+                <p class="text-yellow-600 font-mono text-sm mb-4">IQ 1500</p>
+                <button class="w-full py-2 rounded-lg bg-yellow-600 text-white font-bold">LA SUPER REINA</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Juego -->
+    <div id="main-game" class="hidden max-w-5xl w-full flex flex-col lg:flex-row gap-6 p-4">
+        <div class="flex-1 flex flex-col items-center">
+            <div class="w-full max-w-[550px] bg-[#2d2a26] p-3 rounded-t-xl border-x border-t border-white/5 flex items-center justify-between">
+                <div class="flex items-center gap-3">
+                    <div id="bot-icon-ui" class="text-2xl"></div>
+                    <div>
+                        <div id="bot-name-ui" class="font-bold text-white uppercase tracking-tighter"></div>
+                        <div id="bot-iq-ui" class="text-[10px] text-gray-500 font-mono uppercase"></div>
+                    </div>
+                </div>
+                <div id="turn-badge" class="text-[10px] font-black uppercase px-3 py-1 rounded-full bg-green-900/40 text-green-500 border border-green-500/30">Tu Turno</div>
+            </div>
+            
+            <div id="board" class="chess-board"></div>
+            
+            <div class="w-full max-w-[550px] bg-[#2d2a26] p-3 rounded-b-xl border-x border-b border-white/5 flex items-center justify-between">
+                <div class="flex items-center gap-3">
+                    <div class="w-10 h-10 rounded bg-blue-600 flex items-center justify-center text-white font-black shadow-lg shadow-blue-900/20">TÚ</div>
+                    <span class="text-sm font-bold text-white">JUGADOR</span>
+                </div>
+                <div class="flex gap-2">
+                    <button onclick="undo()" class="p-2 hover:text-white transition-colors"><i class="fas fa-undo"></i></button>
+                    <button onclick="location.reload()" class="p-2 hover:text-white transition-colors"><i class="fas fa-sign-out-alt"></i></button>
+                </div>
+            </div>
+        </div>
+
+        <!-- Lateral -->
+        <div class="w-full lg:w-64 flex flex-col gap-4">
+            <div class="bg-[#2d2a26] rounded-xl p-4 flex-1 flex flex-col border border-white/5">
+                <h3 class="text-[10px] font-black text-gray-500 uppercase tracking-widest mb-4">Historial</h3>
+                <div id="history-box" class="flex-1 overflow-y-auto text-xs space-y-1 pr-1"></div>
+            </div>
+            <button onclick="resetBoard()" class="py-3 bg-[#3c3a38] rounded-lg font-bold hover:bg-[#4a4846] transition-all text-sm uppercase tracking-widest border border-white/5">REINICIAR</button>
+        </div>
+    </div>
+
+    <!-- Fin de Juego -->
+    <div id="modal" class="fixed inset-0 bg-black/90 z-[200] hidden flex items-center justify-center p-6">
+        <div class="bg-[#2d2a26] p-8 rounded-2xl text-center max-w-xs w-full border border-white/10 shadow-2xl">
+            <div id="modal-icon" class="text-5xl mb-4">🏁</div>
+            <h2 id="modal-title" class="text-2xl font-black text-white mb-1 uppercase"></h2>
+            <p id="modal-msg" class="text-gray-500 mb-6 text-sm"></p>
+            <button onclick="resetBoard()" class="w-full py-3 bg-[#779556] text-white rounded-lg font-bold mb-2">REINTENTAR</button>
+            <button onclick="location.reload()" class="w-full py-3 bg-transparent text-gray-500 hover:text-white">CAMBIAR BOT</button>
+        </div>
+    </div>
+
+    <script>
+        const game = new Chess();
+        let currentBot = null;
+        const bots = [
+            { name: "Novato", iq: 200, depth: 1, icon: "👶" },
+            { name: "Aprendiz", iq: 600, depth: 2, icon: "👨‍🎓" },
+            { name: "Veterano", iq: 1000, depth: 2, icon: "👴" },
+            { name: "Lorena", iq: 1500, depth: 3, icon: "👑" }
+        ];
+
+        function initGame(idx) {
+            currentBot = bots[idx];
+            $('#bot-icon-ui').text(currentBot.icon);
+            $('#bot-name-ui').text(currentBot.name);
+            $('#bot-iq-ui').text(`IQ ${currentBot.iq}`);
+            $('#selection-screen').fadeOut(300);
+            $('#main-game').removeClass('hidden').hide().fadeIn(500);
+            renderBoard();
+        }
+
+        function renderBoard() {
+            const boardDiv = $('#board');
+            boardDiv.empty();
+            const history = game.history({ verbose: true });
+            const lastMove = history.length ? history[history.length - 1] : null;
+
+            game.board().forEach((row, r) => {
+                row.forEach((piece, f) => {
+                    const square = String.fromCharCode(97 + f) + (8 - r);
+                    const isLight = (r + f) % 2 === 0;
+                    const $sq = $(`<div class="square ${isLight ? 'light' : 'dark'}" data-sq="${square}"></div>`);
+                    
+                    if (f === 0) $sq.append(`<span class="coord coord-rank">${8-r}</span>`);
+                    if (r === 7) $sq.append(`<span class="coord coord-file">${String.fromCharCode(97+f)}</span>`);
+                    if (lastMove && (square === lastMove.from || square === lastMove.to)) $sq.addClass('last-move');
+                    if (piece) $sq.append(`<div class="piece p-${piece.color}${piece.type.toUpperCase()}"></div>`);
+                    
+                    $sq.on('click', () => handleSquareClick(square));
+                    boardDiv.append($sq);
+                });
+            });
+            updateUI();
+        }
+
+        let selected = null;
+        function handleSquareClick(sq) {
+            if (game.turn() === 'b' || game.game_over()) return;
+
+            if (selected === sq) {
+                selected = null;
+                renderBoard();
+                return;
+            }
+
+            const move = game.move({ from: selected, to: sq, promotion: 'q' });
+            if (move) {
+                selected = null;
+                renderBoard();
+                setTimeout(botMove, 50);
+            } else {
+                const piece = game.get(sq);
+                if (piece && piece.color === 'w') {
+                    selected = sq;
+                    renderBoard();
+                    $(`.square[data-sq="${sq}"]`).addClass('selected');
+                    game.moves({ square: sq, verbose: true }).forEach(m => {
+                        $(`.square[data-sq="${m.to}"]`).append('<div class="dot"></div>');
+                    });
+                }
+            }
+        }
+
+        function botMove() {
+            if (game.game_over()) return;
+            setTurnUI('bot');
+            
+            setTimeout(() => {
+                const move = getBestMove(game, currentBot.depth);
+                game.move(move);
+                renderBoard();
+                setTurnUI('player');
+            }, 50);
+        }
+
+        function getBestMove(game, depth) {
+            const moves = game.moves();
+            if (currentBot.iq < 300 && Math.random() < 0.4) return moves[Math.floor(Math.random() * moves.length)];
+            
+            let bestMove = moves[0];
+            let bestValue = -9999;
+            moves.sort(() => Math.random() - 0.5);
+
+            for (let move of moves) {
+                game.move(move);
+                let boardValue = -minimax(depth - 1, -10000, 10000, false);
+                game.undo();
+                if (boardValue > bestValue) {
+                    bestValue = boardValue;
+                    bestMove = move;
+                }
+            }
+            return bestMove;
+        }
+
+        function minimax(depth, alpha, beta, isMax) {
+            if (depth === 0) return -evaluateBoard(game.board());
+            const moves = game.moves();
+            if (isMax) {
+                let best = -9999;
+                for (let m of moves) {
+                    game.move(m);
+                    best = Math.max(best, minimax(depth - 1, alpha, beta, false));
+                    game.undo();
+                    alpha = Math.max(alpha, best);
+                    if (beta <= alpha) break;
+                }
+                return best;
+            } else {
+                let best = 9999;
+                for (let m of moves) {
+                    game.move(m);
+                    best = Math.min(best, minimax(depth - 1, alpha, beta, true));
+                    game.undo();
+                    beta = Math.min(beta, best);
+                    if (beta <= alpha) break;
+                }
+                return best;
+            }
+        }
+
+        function evaluateBoard(board) {
+            const vals = { p: 10, n: 30, b: 32, r: 50, q: 90, k: 900 };
+            let total = 0;
+            board.forEach(row => row.forEach(p => {
+                if (p) total += (p.color === 'w' ? vals[p.type] : -vals[p.type]);
+            }));
+            return total;
+        }
+
+        function setTurnUI(who) {
+            const $b = $('#turn-badge');
+            if (who === 'bot') {
+                $b.text('Pensando...').removeClass('bg-green-900/40 text-green-500 border-green-500/30').addClass('bg-red-900/40 text-red-500 border-red-500/30');
+            } else {
+                $b.text('Tu Turno').removeClass('bg-red-900/40 text-red-500 border-red-500/30').addClass('bg-green-900/40 text-green-500 border-green-500/30');
+            }
+        }
+
+        function updateUI() {
+            const hist = game.history();
+            const $h = $('#history-box');
+            $h.empty();
+            for (let i = 0; i < hist.length; i += 2) {
+                $h.append(`<div class="flex justify-between border-b border-white/5 pb-1"><span class="text-gray-600">${(i/2)+1}.</span> <span class="text-white">${hist[i]}</span> <span class="text-gray-400">${hist[i+1]||''}</span></div>`);
+            }
+            $h.scrollTop($h[0].scrollHeight);
+
+            if (game.game_over()) {
+                let title = "Tablas";
+                let msg = "Empate técnico.";
+                if (game.in_checkmate()) {
+                    title = game.turn() === 'b' ? "¡Victoria!" : "Derrota";
+                    msg = game.turn() === 'b' ? "Has vencido al bot." : "El bot te ha superado.";
+                    $('#modal-icon').text(game.turn() === 'b' ? "🏆" : "💀");
+                }
+                $('#modal-title').text(title);
+                $('#modal-msg').text(msg);
+                $('#modal').fadeIn(300).css('display', 'flex');
+            }
+        }
+
+        function resetBoard() {
+            game.reset();
+            selected = null;
+            $('#modal').fadeOut(200);
+            renderBoard();
+        }
+
+        function undo() {
+            game.undo(); game.undo();
+            renderBoard();
+        }
+    </script>
+</body>
+</html>
